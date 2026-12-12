@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: "Inter", sans-serif;
+    @apply bg-zinc-50 text-zinc-900 antialiased transition-colors duration-200 dark:bg-obsidian-950 dark:text-zinc-100;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: "Plus Jakarta Sans", sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-brand text-white;
+  }
+}
+
+/* Minimal scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #27272a;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #ff5a1f;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Projected runway bar pattern */
+.bg-projected-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 90, 31, 0.45),
+    rgba(255, 90, 31, 0.45) 6px,
+    rgba(255, 90, 31, 0.22) 6px,
+    rgba(255, 90, 31, 0.22) 12px
+  );
+}
+
+/* Minimalist black & orange range slider */
+input[type="range"].brand-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].brand-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, #e4e4e7 0%, #ff5a1f 100%);
+  height: 6px;
+  border-radius: 999px;
+}
+.dark input[type="range"].brand-slider::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, #27272a 0%, #ff5a1f 100%);
+}
+input[type="range"].brand-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6px;
+  background-color: #ff5a1f;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 12px rgba(255, 90, 31, 0.55);
+  transition: transform 0.15s ease;
+}
+.dark input[type="range"].brand-slider::-webkit-slider-thumb {
+  border-color: #09090b;
+}
+input[type="range"].brand-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}

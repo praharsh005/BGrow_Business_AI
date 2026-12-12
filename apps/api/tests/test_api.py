@@ -1,0 +1,354 @@
+"""End-to-end API tests against a throwaway SQLite database."""
+import os
+import tempfile
+import uuid
+from pathlib import Path
+
+_DB_PATH = Path(tempfile.gettempdir()) / f"bgrow_api_test_{os.getpid()}.db"
+if _DB_PATH.exists():
+    _DB_PATH.unlink()
+
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_DB_PATH.as_posix()}"
+os.environ["JWT_SECRET"] = "test-secret-key"
+os.environ["RATE_LIMIT_CHAT"] = "1000"
+os.environ["RATE_LIMIT_UPLOAD"] = "1000"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def auth(client):
+    email = f"tester-{uuid.uuid4().hex[:8]}@bgrow.test"
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "name": "Test Merchant",
+            "password": "secret123",
+            "store_name": "Test Store",
+            "seed_demo": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert "Advisory Notice" in body["disclaimer"]
+
+
+def test_demo_account_is_seeded(client):
+    response = client.post(
+        "/api/v1/auth/login", json={"email": "demo@bgrow.in", "password": "demo1234"}
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["user"]["store"]["name"] == "RoopSangam Lifestyle"
+    assert payload["user"]["store"]["monthly_goal"] == 750000
+
+
+def test_overview_requires_authentication(client):
+    response = client.get("/api/v1/overview")
+    assert response.status_code == 401
+
+
+def test_register_returns_user_and_store(client, auth):
+    response = client.get("/api/v1/auth/me", headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Test Merchant"
+    assert body["store"]["name"] == "Test Store"
+
+
+def test_overview_payload_shape(client, auth):
+    response = client.get("/api/v1/overview", headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body["kpis"].keys()) >= {
+        "daily_sales",
+        "daily_profit",
+        "stock_units",
+        "rating",
+        "slow_count",
+    }
+    assert len(body["sales_series"]["labels"]) == 7
+    assert len(body["sales_series"]["sales"]) == 7
+    assert len(body["trajectory"]["labels"]) == 8
+    assert body["forecast"]["status"] in {"ON TRACK", "PACE GAP", "LOSS RISK"}
+    assert body["disclaimer"].startswith("Advisory Notice")
+
+
+def test_overview_simulation_parameter(client, auth):
+    response = client.get("/api/v1/overview?daily_run_rate=50000", headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["forecast"]["daily_run_rate"] == 50000
+
+
+def test_inventory_and_discount_flow(client, auth):
+    response = client.get("/api/v1/inventory", headers=auth)
+    assert response.status_code == 200
+    products = response.json()
+    assert len(products) == 6
+    slow = [p for p in products if p["discount_pct"] > 0]
+    assert len(slow) == 3
+
+    target = slow[0]
+    response = client.post(f"/api/v1/inventory/{target['id']}/discount", headers=auth)
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["discount_applied"] is True
+    assert updated["price"] <= target["price"]
+
+
+def test_pos_sale_updates_stock_and_ledger(client, auth):
+    products = client.get("/api/v1/inventory", headers=auth).json()
+    product = products[0]
+    before_stock = product["stock"]
+
+    response = client.post(
+        "/api/v1/pos/sales",
+        headers=auth,
+        json={
+            "customer_name": "API Buyer",
+            "customer_phone": "+91 90000 00001",
+            "product_id": product["id"],
+            "qty": 2,
+            "rating": 5,
+            "payment_mode": "UPI / QR",
+        },
+    )
+    assert response.status_code == 200, response.text
+    sale = response.json()
+    assert sale["amount"] == product["price"] * 2
+
+    after = client.get("/api/v1/inventory", headers=auth).json()
+    after_stock = next(p["stock"] for p in after if p["id"] == product["id"])
+    assert after_stock == before_stock - 2
+
+    ledger = client.get("/api/v1/pos/ledger", headers=auth).json()
+    assert ledger[0]["customer_name"] == "API Buyer"
+
+
+def test_sale_rejects_insufficient_stock(client, auth):
+    response = client.post(
+        "/api/v1/pos/sales",
+        headers=auth,
+        json={
+            "customer_name": "Oversized Order",
+            "product_id": 1,
+            "qty": 50,
+            "rating": 5,
+        },
+    )
+    assert response.status_code in (409, 404)
+
+
+def test_connectors_and_demo_sync(client, auth):
+    connectors = client.get("/api/v1/pos/connectors", headers=auth)
+    assert connectors.status_code == 200
+    assert len(connectors.json()["connectors"]) == 3
+
+    response = client.post("/api/v1/pos/sync", headers=auth)
+    assert response.status_code == 200, response.text
+    assert response.json()["source"] in {"Vyapar Sync", "Tally Sync", "Shopify / Zoho"}
+
+
+def test_bill_import_csv(client, auth):
+    csv_content = (
+        "customer,phone,item,qty,amount\n"
+        "Import Buyer,+91 98888 77777,Pure Linen Festive Shirt (Saffron),1,1699\n"
+    )
+    response = client.post(
+        "/api/v1/pos/import",
+        headers=auth,
+        files={"file": ("bills.csv", csv_content, "text/csv")},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["imported"] == 1
+    assert body["skipped"] == 0
+
+
+def test_bill_import_rejects_unknown_extension(client, auth):
+    response = client.post(
+        "/api/v1/pos/import",
+        headers=auth,
+        files={"file": ("bills.exe", b"binary", "application/octet-stream")},
+    )
+    assert response.status_code == 400
+
+
+def test_finance_health_and_inputs(client, auth):
+    response = client.get("/api/v1/finance/health", headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert 0 < body["health_score"] <= 100
+    assert body["structure"]["restock"] >= 0
+    assert body["refinance"]["annual_savings"] >= 0
+
+    update = client.put(
+        "/api/v1/finance/inputs",
+        headers=auth,
+        json={
+            "past_rev": 600000,
+            "past_margin": 18,
+            "past_debt": 300000,
+            "present_margin": 26,
+            "debt_rate": 18,
+            "manual_override": True,
+            "present_rev": 900000,
+        },
+    )
+    assert update.status_code == 200
+    assert update.json()["present_rev"] == 900000
+
+
+def test_new_venture_pricing_endpoint(client):
+    response = client.post(
+        "/api/v1/finance/pricing",
+        json={
+            "category": "Retail Apparel & Ethnic Boutique",
+            "investment": 850000,
+            "rent": 28000,
+            "workers": 3,
+            "wage_per_worker": 14000,
+            "overheads": 12000,
+            "unit_cost": 550,
+            "monthly_units": 420,
+            "target_profit": 65000,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["optimal_price"] == 900
+    assert body["break_even_units"] == 235
+
+
+def test_schemes_and_dossier(client, auth):
+    response = client.get("/api/v1/schemes", headers=auth)
+    assert response.status_code == 200
+    schemes = response.json()
+    assert len(schemes) == 4
+    assert all(70 <= scheme["match_score"] <= 99 for scheme in schemes)
+
+    dossier = client.get("/api/v1/schemes/mudra-tarun/dossier", headers=auth)
+    assert dossier.status_code == 200
+    assert dossier.json()["merchant"]["name"] == "Test Store"
+
+    packet = client.post("/api/v1/schemes/mudra-tarun/packet?format=pdf", headers=auth)
+    assert packet.status_code == 200
+    assert packet.content.startswith(b"%PDF")
+
+    # The web client downloads packets with a GET; both verbs must return the same file.
+    packet_get = client.get("/api/v1/schemes/mudra-tarun/packet?format=txt", headers=auth)
+    assert packet_get.status_code == 200
+    assert b"Advisory Notice" in packet_get.content
+
+
+def test_customers_and_sentiment(client, auth):
+    customers = client.get("/api/v1/customers", headers=auth)
+    assert customers.status_code == 200
+    assert len(customers.json()) >= 5
+
+    sentiment = client.get("/api/v1/customers/sentiment", headers=auth)
+    assert sentiment.status_code == 200
+    assert sentiment.json()["rating"] >= 0
+    assert len(sentiment.json()["reviews"]) > 0
+
+    first = customers.json()[0]
+    offer = client.post(f"/api/v1/customers/{first['id']}/offer", headers=auth)
+    assert offer.status_code == 200
+    assert offer.json()["sent"] is True
+
+
+def test_copilot_falls_back_to_rules_without_keys(client, auth):
+    response = client.post(
+        "/api/v1/copilot/chat",
+        headers=auth,
+        json={"message": "How is my monthly revenue looking and which stock is slow?"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "rules"
+    assert "Advisory Notice" in body["reply"]
+    assert isinstance(body["actions"], list) and body["actions"]
+
+    dead = client.post(
+        "/api/v1/copilot/chat",
+        headers=auth,
+        json={"message": "Which dead stock needs a festival discount right now?"},
+    )
+    assert dead.status_code == 200
+    reply = dead.json()["reply"]
+    assert "trapped" in reply
+    # Rupee amounts must render as whole grouped integers, never "645,205.0".
+    assert ".0 trapped" not in reply
+    assert ".0 " not in reply
+
+    history = client.get("/api/v1/copilot/history", headers=auth)
+    assert history.status_code == 200
+    assert len(history.json()["messages"]) >= 2
+
+    transcript = client.get("/api/v1/copilot/export?format=txt", headers=auth)
+    assert transcript.status_code == 200
+    assert b"BGrow AI Copilot Transcript" in transcript.content
+
+
+def test_export_report_all_formats(client, auth):
+    for fmt, signature in (
+        ("pdf", b"%PDF"),
+        ("xlsx", b"PK"),
+        ("docx", b"PK"),
+    ):
+        response = client.get(f"/api/v1/documents/report?format={fmt}", headers=auth)
+        assert response.status_code == 200, f"{fmt}: {response.text[:200]}"
+        assert response.content.startswith(signature), fmt
+
+    csv_response = client.get("/api/v1/documents/report?format=csv", headers=auth)
+    assert csv_response.status_code == 200
+    assert "Disclaimer" in csv_response.text
+
+    json_response = client.get("/api/v1/documents/report?format=json", headers=auth)
+    assert json_response.status_code == 200
+    payload = json_response.json()
+    assert payload["disclaimer"].startswith("Advisory Notice")
+    assert payload["store"]["name"] == "Test Store"
+
+
+def test_legacy_financial_summary(client):
+    response = client.post(
+        "/api/financial-summary",
+        json={
+            "business_type": "retail",
+            "location_city": "Hyderabad",
+            "location_state": "Telangana",
+            "location_postal_code": "500001",
+            "location_area_type": "tier-1",
+            "available_capital": 500000,
+            "expected_monthly_expenses": 60000,
+            "expected_sales_revenue": 90000,
+            "business_experience_years": 2,
+            "number_of_employees": 3,
+            "business_goals": "Open a retail store",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["break_even_sales"] == 200000  # 60000 / 30%
+    assert body["capex_allocation"] == 250000
+    assert "Advisory Notice" in body["disclaimer"]

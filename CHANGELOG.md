@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to SIH26091 / BGrow are documented here. Dates use IST (UTC+05:30).
+
+## [1.0.0] — 2026-12-12
+
+### Added
+
+- **Backend (`apps/api`)**
+  - FastAPI app with async SQLAlchemy, JWT auth (bcrypt hashing), sliding-window rate limits,
+    request-id logging and a global exception handler.
+  - Models for users, stores, products, customers, sales, daily metrics, finance inputs,
+    chat messages and generated documents; automatic `create_all` + demo seeding on startup.
+  - Deterministic advisory engine: telemetry, trajectory, health score, capital structure,
+    refinance savings, three-tier new-venture pricing, scheme matching, discount suggestions,
+    customer tiering and stock turnover — with edge-case tests.
+  - Services for overview payloads, atomic POS sales, universal bill ingestion (CSV/XLSX/JSON/
+    TXT/PDF), PDF/DOCX/XLSX/CSV/JSON/TXT exports and a Gemini → Groq → rules copilot.
+  - Routers for auth, overview, POS, inventory, finance, schemes, customers, copilot and documents.
+  - 44 passing tests (16 engine, 9 legacy formulas, 19 API integration).
+  - Real Vyapar/Tally file import plus simulated connector sync; sample CSV in `design/demo/`.
+
+- **Web (`apps/web`)**
+  - Full BGrow UI ported from the approved mockup: dark-first Obsidian theme with light mode,
+    240px sidebar, sticky topbar, responsive mobile drawer and toast system.
+  - Overview workspace with KPI cards, debounced run-rate simulation slider, monthly trajectory
+    chart (actual/projected/goal), runway bar, AI prescriptions, dead-stock strip, sales-vs-profit
+    bars and live purchases.
+  - POS billing counter with ledger, connector cards and real file import.
+  - Inventory liquidation engine with AI discount cards, filter/search and stock matrix.
+  - Finance workspace with three sub-tabs: business health + capital blueprint, new-venture pricing
+    (presets, 3 tiers, waterfall, payback/ROI, advice) and MSME schemes (dossiers, bank packets).
+  - Customers CRM with verified sentiment feed, tier/search filtering and simulated VIP offers.
+  - AI Copilot drawer with persisted history, quick prompts, markdown rendering, live context panel,
+    action routing, transcript export and reset.
+  - Auth pages for login/register, protected routing, typed fetch client with bearer tokens,
+    blob downloads and friendly API error handling.
+
+- **Tooling**
+  - ESLint 8 + TypeScript parser with React Hooks/Refresh rules for `apps/web`; `pnpm lint` is a real gate, not a stub.
+
+- **Docs / deployment**
+  - Rewrote `README.md` with architecture, quick start, demo credentials, API map and deployment.
+  - Added `render.yaml` (API) and `vercel.json` (web) deployment blueprints.
+  - Recorded the Chart.js amendment in `docs/agent.md §3`.
+  - Added `design/demo/vyapar-sample.csv` for import testing.
+  - External intake of the original mockup remains logged in `docs/external_changes.txt`.
+
+### Changed
+
+- Web chart library: Recharts → **Chart.js + react-chartjs-2** (design fidelity; documented amendment).
+- PDF exports use latin-1-safe text (`Rs.` instead of `₹`) so fpdf2 output is byte-clean.
+
+### Security
+
+- Secrets stay in gitignored `.env` files; `.env.example` documents required keys.
+- All exports and AI replies carry the mandatory advisory disclaimer.
+
+### Known limitations
+
+- POS connector sync is intentionally simulated; real ingestion uses uploaded bill files.
+- Alembic migrations are deferred; production schema is created with `create_all`.
+- Copilot uses non-streaming JSON responses (typing indicator on the client).
+- Mobile app remains a frozen scaffold for this build.

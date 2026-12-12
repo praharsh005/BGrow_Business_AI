@@ -1,0 +1,14 @@
+{
+  "name": "sih26091-monorepo",
+  "private": true,
+  "packageManager": "pnpm@9.7.0",
+  "scripts": {
+    "dev:web": "turbo run dev --filter=@sih26091/web",
+    "dev:mobile": "turbo run dev --filter=@sih26091/mobile",
+    "build": "turbo run build",
+    "lint": "turbo run lint"
+  },
+  "devDependencies": {
+    "turbo": "^2.1.0"
+  }
+}
