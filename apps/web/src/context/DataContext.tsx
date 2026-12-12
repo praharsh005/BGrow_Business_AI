@@ -15,8 +15,13 @@ import type {
   FinanceInputs,
   Overview,
   Product,
+  ProductInput,
+  ProductUpdateInput,
   Sale,
   Scheme,
+  StockAlerts,
+  StockMovement,
+  StockReceiveInput,
 } from "../lib/types";
 import { useAuth } from "./AuthContext";
 
@@ -54,6 +59,14 @@ interface DataValue {
   refreshFinance: () => Promise<void>;
   applyDiscount: (productId: number) => Promise<Product>;
   applyAllDiscounts: () => Promise<{ applied_count: number; message: string }>;
+  createProduct: (payload: ProductInput) => Promise<Product>;
+  updateProduct: (productId: number, payload: ProductUpdateInput) => Promise<Product>;
+  deleteProduct: (
+    productId: number
+  ) => Promise<{ deleted: boolean; archived: boolean; message: string }>;
+  receiveStock: (productId: number, payload: StockReceiveInput) => Promise<StockMovement>;
+  loadStockMovements: (productId: number) => Promise<StockMovement[]>;
+  loadStockAlerts: () => Promise<StockAlerts>;
   recordSale: (payload: SalePayload) => Promise<Sale>;
   syncPos: () => Promise<Sale>;
   importFile: (file: File) => Promise<ImportSummary>;
@@ -155,6 +168,57 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const createProduct = useCallback(async (payload: ProductInput) => {
+    const product = await api.post<Product>("/api/v1/inventory", payload);
+    setInventory((current) =>
+      [...current, product].sort((a, b) => a.sku.localeCompare(b.sku))
+    );
+    return product;
+  }, []);
+
+  const updateProduct = useCallback(
+    async (productId: number, payload: ProductUpdateInput) => {
+      const product = await api.put<Product>(`/api/v1/inventory/${productId}`, payload);
+      setInventory((current) =>
+        current.map((item) => (item.id === productId ? product : item))
+      );
+      return product;
+    },
+    []
+  );
+
+  const deleteProduct = useCallback(async (productId: number) => {
+    const result = await api.delete<{
+      deleted: boolean;
+      archived: boolean;
+      message: string;
+    }>(`/api/v1/inventory/${productId}`);
+    setInventory((current) => current.filter((item) => item.id !== productId));
+    return result;
+  }, []);
+
+  const receiveStock = useCallback(
+    async (productId: number, payload: StockReceiveInput) => {
+      const movement = await api.post<StockMovement>(
+        `/api/v1/inventory/${productId}/stock`,
+        payload
+      );
+      return movement;
+    },
+    []
+  );
+
+  const loadStockMovements = useCallback(
+    async (productId: number) =>
+      api.get<StockMovement[]>(`/api/v1/inventory/${productId}/movements`),
+    []
+  );
+
+  const loadStockAlerts = useCallback(
+    async () => api.get<StockAlerts>("/api/v1/inventory/alerts"),
+    []
+  );
+
   const recordSale = useCallback(async (payload: SalePayload) => {
     const sale = await api.post<Sale>("/api/v1/pos/sales", payload);
     return sale;
@@ -206,6 +270,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       refreshFinance,
       applyDiscount,
       applyAllDiscounts,
+      createProduct,
+      updateProduct,
+      deleteProduct,
+      receiveStock,
+      loadStockMovements,
+      loadStockAlerts,
       recordSale,
       syncPos,
       importFile,
@@ -229,6 +299,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       refreshFinance,
       applyDiscount,
       applyAllDiscounts,
+      createProduct,
+      updateProduct,
+      deleteProduct,
+      receiveStock,
+      loadStockMovements,
+      loadStockAlerts,
       recordSale,
       syncPos,
       importFile,

@@ -412,3 +412,261 @@ def test_chat_retention_prunes_expired_messages(client, auth):
     messages = client.get("/api/v1/copilot/history", headers=auth).json()["messages"]
     assert len(messages) == 2
     assert all(message["content"] != "retention probe" for message in messages)
+
+
+# --------------------------------------------------------------------------- #
+# Inventory management: products, stock receipts, movement ledger, alerts
+# --------------------------------------------------------------------------- #
+def _new_sku(prefix: str = "TST") -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
+
+
+def _create_product(client, auth, **overrides) -> dict:
+    payload = {
+        "name": overrides.pop("name", "Test Cotton Shirt"),
+        "sku": overrides.pop("sku", _new_sku()),
+        "category": overrides.pop("category", "Test Category"),
+        "stock": overrides.pop("stock", 10),
+        "cost": overrides.pop("cost", 100.0),
+        "price": overrides.pop("price", 250.0),
+        "reorder_level": overrides.pop("reorder_level", 5),
+        "supplier": overrides.pop("supplier", "Test Supplier"),
+        **overrides,
+    }
+    response = client.post("/api/v1/inventory", headers=auth, json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _inventory_entry(client, auth, product_id: int) -> dict:
+    rows = client.get("/api/v1/inventory", headers=auth).json()
+    return next(row for row in rows if row["id"] == product_id)
+
+
+def test_create_product_records_opening_stock(client, auth):
+    product = _create_product(client, auth, stock=12, cost=100, price=200, reorder_level=15)
+
+    assert product["stock"] == 12
+    assert product["stock_value"] == 1200
+    assert product["stock_status"] == "low"  # 12 <= reorder level 15
+    assert product["suggested_reorder"] == 3  # refill to the reorder floor
+
+    listed = _inventory_entry(client, auth, product["id"])
+    assert listed["sku"] == product["sku"]
+    assert listed["is_active"] is True
+
+    movements = client.get(
+        f"/api/v1/inventory/{product['id']}/movements", headers=auth
+    ).json()
+    assert len(movements) == 1
+    assert movements[0]["kind"] == "opening"
+    assert movements[0]["qty"] == 12
+
+
+def test_duplicate_sku_is_rejected(client, auth):
+    sku = _new_sku("DUP")
+    _create_product(client, auth, sku=sku)
+
+    duplicate = client.post(
+        "/api/v1/inventory",
+        headers=auth,
+        json={"name": "Another shirt", "sku": sku.lower(), "price": 100},
+    )
+    assert duplicate.status_code == 409
+
+    # A demo SKU is also protected from reuse.
+    demo_duplicate = client.post(
+        "/api/v1/inventory",
+        headers=auth,
+        json={"name": "Clashing demo SKU", "sku": "SKU-101", "price": 100},
+    )
+    assert demo_duplicate.status_code == 409
+
+
+def test_update_product_fields(client, auth):
+    product = _create_product(client, auth)
+
+    updated = client.put(
+        f"/api/v1/inventory/{product['id']}",
+        headers=auth,
+        json={"price": 399, "reorder_level": 20, "supplier": "New Supplier"},
+    )
+    assert updated.status_code == 200, updated.text
+    body = updated.json()
+    assert body["price"] == 399
+    assert body["reorder_level"] == 20
+    assert body["supplier"] == "New Supplier"
+    # Stock edits are deliberately not accepted here.
+    assert body["stock"] == product["stock"]
+
+    clash = client.put(
+        f"/api/v1/inventory/{product['id']}", headers=auth, json={"sku": "SKU-101"}
+    )
+    assert clash.status_code == 409
+
+
+def test_stock_receipts_use_weighted_average_cost(client, auth):
+    product = _create_product(client, auth, stock=10, cost=100, price=300, reorder_level=5)
+
+    receipt = client.post(
+        f"/api/v1/inventory/{product['id']}/stock",
+        headers=auth,
+        json={"quantity": 10, "unit_cost": 200, "note": "Diwali purchase"},
+    )
+    assert receipt.status_code == 201, receipt.text
+    movement = receipt.json()
+    assert movement["kind"] == "restock"
+    assert movement["qty"] == 10
+    assert movement["unit_cost"] == 150.0
+
+    listed = _inventory_entry(client, auth, product["id"])
+    assert listed["stock"] == 20
+    assert listed["cost"] == 150.0  # moving average, not a plain overwrite
+
+    adjustment = client.post(
+        f"/api/v1/inventory/{product['id']}/stock",
+        headers=auth,
+        json={"quantity": -5, "movement_type": "adjustment", "note": "Damaged"},
+    )
+    assert adjustment.status_code == 201
+    assert _inventory_entry(client, auth, product["id"])["stock"] == 15
+
+    too_much = client.post(
+        f"/api/v1/inventory/{product['id']}/stock",
+        headers=auth,
+        json={"quantity": -100, "movement_type": "adjustment"},
+    )
+    assert too_much.status_code == 409
+
+    bad_receipt = client.post(
+        f"/api/v1/inventory/{product['id']}/stock",
+        headers=auth,
+        json={"quantity": 0},
+    )
+    assert bad_receipt.status_code == 422
+
+
+def test_pos_sale_updates_sold_analytics_and_ledger(client, auth):
+    product = _create_product(client, auth, stock=5, cost=100, price=250, reorder_level=2)
+
+    sale = client.post(
+        "/api/v1/pos/sales",
+        headers=auth,
+        json={
+            "customer_name": "Analytics Buyer",
+            "customer_phone": "+91 90000 00001",
+            "product_id": product["id"],
+            "qty": 2,
+            "rating": 5,
+            "payment_mode": "UPI / QR",
+        },
+    )
+    assert sale.status_code == 200, sale.text
+
+    listed = _inventory_entry(client, auth, product["id"])
+    assert listed["stock"] == 3
+    assert listed["sold_units"] == 2
+    assert listed["sold_units_30d"] == 2
+    assert listed["revenue_30d"] == 500
+    assert listed["profit_30d"] == 300
+
+    movements = client.get(
+        f"/api/v1/inventory/{product['id']}/movements", headers=auth
+    ).json()
+    sale_movements = [m for m in movements if m["kind"] == "sale"]
+    assert len(sale_movements) == 1
+    assert sale_movements[0]["qty"] == -2
+
+
+def test_restock_alerts_track_out_and_low_stock(client, auth):
+    out_product = _create_product(client, auth, stock=0, reorder_level=5)
+    low_product = _create_product(client, auth, stock=3, reorder_level=5)
+
+    alerts = client.get("/api/v1/inventory/alerts", headers=auth).json()
+    alert_ids = {row["id"] for row in alerts["alert_products"]}
+    assert out_product["id"] in alert_ids
+    assert low_product["id"] in alert_ids
+    assert alerts["out_of_stock_count"] >= 1
+    assert alerts["low_stock_count"] >= 1
+
+    out_row = next(row for row in alerts["alert_products"] if row["id"] == out_product["id"])
+    assert out_row["stock_status"] == "out"
+    assert out_row["suggested_reorder"] >= 5
+
+    receipt = client.post(
+        f"/api/v1/inventory/{out_product['id']}/stock",
+        headers=auth,
+        json={"quantity": 20, "unit_cost": 100},
+    )
+    assert receipt.status_code == 201
+
+    refreshed = client.get("/api/v1/inventory/alerts", headers=auth).json()
+    assert out_product["id"] not in {row["id"] for row in refreshed["alert_products"]}
+
+    # Filter views are exposed for the UI.
+    out_view = client.get("/api/v1/inventory?filter=out", headers=auth).json()
+    assert all(row["stock_status"] == "out" for row in out_view)
+    low_view = client.get("/api/v1/inventory?filter=low", headers=auth).json()
+    assert all(row["stock_status"] == "low" for row in low_view)
+
+
+def test_archive_sold_product_preserves_history(client, auth):
+    product = _create_product(client, auth, stock=4, cost=50, price=120)
+
+    sale = client.post(
+        "/api/v1/pos/sales",
+        headers=auth,
+        json={
+            "customer_name": "Archive Buyer",
+            "customer_phone": "+91 90000 00002",
+            "product_id": product["id"],
+            "qty": 1,
+        },
+    )
+    assert sale.status_code == 200, sale.text
+
+    deleted = client.delete(f"/api/v1/inventory/{product['id']}", headers=auth)
+    assert deleted.status_code == 200
+    assert deleted.json()["archived"] is True
+
+    active_ids = {
+        row["id"] for row in client.get("/api/v1/inventory", headers=auth).json()
+    }
+    assert product["id"] not in active_ids
+
+    archived_ids = {
+        row["id"]
+        for row in client.get("/api/v1/inventory?filter=archived", headers=auth).json()
+    }
+    assert product["id"] in archived_ids
+
+    ledger = client.get("/api/v1/pos/ledger", headers=auth).json()
+    assert any(row["item_name"] == product["name"] for row in ledger)
+
+    blocked = client.post(
+        f"/api/v1/inventory/{product['id']}/stock",
+        headers=auth,
+        json={"quantity": 5},
+    )
+    assert blocked.status_code == 409
+
+
+def test_delete_unsold_product_removes_it(client, auth):
+    product = _create_product(client, auth, stock=0)
+
+    deleted = client.delete(f"/api/v1/inventory/{product['id']}", headers=auth)
+    assert deleted.status_code == 200
+    assert deleted.json() == {
+        "deleted": True,
+        "archived": False,
+        "message": "Product deleted.",
+    }
+
+    ids = {row["id"] for row in client.get("/api/v1/inventory", headers=auth).json()}
+    assert product["id"] not in ids
+    assert (
+        client.get(
+            f"/api/v1/inventory/{product['id']}/movements", headers=auth
+        ).status_code
+        == 404
+    )

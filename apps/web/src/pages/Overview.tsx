@@ -14,7 +14,7 @@ function statusTone(status: string): "emerald" | "amber" | "red" {
 }
 
 export function OverviewPage() {
-  const { overview, customers, loading, error, loadOverview } = useData();
+  const { overview, customers, inventory, loading, error, loadOverview } = useData();
   const navigate = useNavigate();
   const [speed, setSpeed] = useState<number | null>(null);
 
@@ -59,6 +59,8 @@ export function OverviewPage() {
   const isSimulating = speed !== null && Math.abs(speed - kpis.daily_sales) >= 250;
   const tone = statusTone(forecast.status);
   const projectedColor = tone === "red" ? "text-red-500" : "text-emerald-500";
+  const restockAlerts = inventory.filter((item) => item.stock_status !== "healthy");
+  const outOfStock = restockAlerts.filter((item) => item.stock_status === "out").length;
 
   return (
     <div className="space-y-6">
@@ -150,6 +152,35 @@ export function OverviewPage() {
           </p>
         </Card>
       </section>
+
+      {restockAlerts.length > 0 && (
+        <Card className="p-4 border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0">
+              <Icon name="bell-ring" className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-zinc-900 dark:text-white">
+                {restockAlerts.length} SKU{restockAlerts.length === 1 ? "" : "s"} need restocking
+                {outOfStock > 0 ? ` · ${outOfStock} out of stock` : ""}
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                {restockAlerts
+                  .slice(0, 3)
+                  .map((item) => `${item.name} (${item.stock} left)`)
+                  .join(" · ")}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate("/inventory?filter=restock")}
+            className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-white text-amber-600 dark:text-amber-400 border border-amber-500/25 text-xs font-semibold flex items-center gap-2 transition"
+          >
+            Review restock plan
+            <Icon name="chevron-right" className="w-3.5 h-3.5" />
+          </button>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-7 p-6 flex flex-col justify-between">

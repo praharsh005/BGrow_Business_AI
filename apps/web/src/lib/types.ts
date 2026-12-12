@@ -125,6 +125,66 @@ export interface Product {
   velocity: string;
   discount_pct: number;
   discount_applied: boolean;
+  reorder_level: number;
+  supplier: string;
+  is_active: boolean;
+  sold_units: number;
+  sold_units_30d: number;
+  revenue_30d: number;
+  profit_30d: number;
+  avg_daily_sold: number;
+  days_cover: number | null;
+  suggested_reorder: number;
+  stock_status: "out" | "low" | "healthy";
+  stock_value: number;
+}
+
+export interface ProductInput {
+  sku?: string | null;
+  name: string;
+  category: string;
+  stock?: number;
+  cost: number;
+  price: number;
+  reorder_level: number;
+  supplier: string;
+}
+
+export interface ProductUpdateInput {
+  sku?: string;
+  name?: string;
+  category?: string;
+  cost?: number;
+  price?: number;
+  reorder_level?: number;
+  supplier?: string;
+}
+
+export interface StockReceiveInput {
+  quantity: number;
+  movement_type?: "restock" | "return" | "adjustment";
+  unit_cost?: number;
+  note?: string;
+  supplier?: string;
+}
+
+export interface StockMovement {
+  id: number;
+  product_id: number;
+  kind: string;
+  qty: number;
+  unit_cost: number;
+  note: string;
+  reference: string;
+  created_at: string;
+}
+
+export interface StockAlerts {
+  count: number;
+  out_of_stock_count: number;
+  low_stock_count: number;
+  restock_value: number;
+  alert_products: Product[];
 }
 
 export interface Sale {

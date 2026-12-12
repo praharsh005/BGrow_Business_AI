@@ -7,7 +7,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Customer, DailyMetric, Product, Sale, Store
+from app.db.models import Customer, DailyMetric, Product, Sale, StockMovement, Store
 from app.engine.formulas import customer_tier
 
 
@@ -87,6 +87,19 @@ async def record_sale(
     )
     db.add(sale)
     await db.flush()
+
+    db.add(
+        StockMovement(
+            store_id=store.id,
+            product_id=product.id,
+            kind="sale",
+            qty=-qty,
+            unit_cost=round(product.cost, 2),
+            note=f"Sold to {customer_name}",
+            reference=f"sale:{sale.id}",
+            created_at=sale_when,
+        )
+    )
 
     metric = await db.scalar(
         select(DailyMetric).where(

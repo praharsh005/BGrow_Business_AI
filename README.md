@@ -16,7 +16,7 @@ with an AI copilot that grounds every answer in the merchant's live numbers.
 | Overview | Live sales, profit, stock, rating KPIs; 30-day forecast; trajectory chart; runway bar; AI prescriptions; dead-stock alerts; recent bills |
 | POS | Direct billing that atomically decrements stock, upserts the customer, updates daily metrics, and appends the ledger |
 | Connectors | Simulated Vyapar / Tally / Shopify sync **plus real CSV / XLSX / JSON / TXT / PDF bill import** |
-| Inventory | Stock + velocity matrix, search/filter, AI festival discounts (individual or bulk) |
+| Inventory | Product create/edit/archive, stock receipts with moving-average cost, movement ledger, sold-vs-left analytics, days of cover, low/out-of-stock reorder alerts, search/filter, AI festival discounts (individual or bulk) |
 | Finance | Past-vs-present health score, refinance savings, monthly capital blueprint, new-venture 3-tier pricing with waterfall/payback/ROI |
 | MSME schemes | Match-scored MUDRA / CGTMSE / PMEGP / state schemes, eligibility dossier modal, downloadable bank packet (PDF/DOCX/TXT) |
 | Customers | POS-verified ratings, recent feedback, searchable tiered directory, simulated 15% WhatsApp offer |
@@ -40,7 +40,7 @@ AI_B/
 │  │  ├─ app/services/     Overview builder, sales pipeline, ingestion, exports, copilot providers
 │  │  ├─ alembic/          Versioned schema migrations (authoritative)
 │  │  ├─ Dockerfile        Non-root production image with healthcheck
-│  │  └─ tests/            46 passing tests (engine + API integration)
+│  │  └─ tests/            58 passing tests (engine + API integration)
 │  ├─ web/                 Vite + React 18 + TypeScript + Tailwind + Chart.js (BGrow UI)
 │  └─ mobile/              Frozen scaffold; still compiles, no UI work in this build
 ├─ packages/shared-types/  TypeScript contract mirror (web/mobile)
@@ -77,7 +77,7 @@ Run the test suite:
 
 ```powershell
 cd apps/api
-.\venv\Scripts\python.exe -m pytest -q     # 46 passed
+.\venv\Scripts\python.exe -m pytest -q     # 58 passed
 ```
 
 ### 2. Web (`apps/web`)
@@ -131,7 +131,7 @@ All routes are prefixed with `/api/v1` except `/health` and the legacy `/api/fin
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `DELETE /auth/me` (password-confirmed erasure) |
 | Overview | `GET /overview` (optional `?daily_run_rate=` simulation) |
 | POS | `GET /pos/ledger`, `POST /pos/sales`, `POST /pos/sync`, `POST /pos/import`, `GET /pos/connectors` |
-| Inventory | `GET /inventory`, `POST /inventory/{id}/discount`, `POST /inventory/discount-all` |
+| Inventory | `GET/POST /inventory`, `PUT/DELETE /inventory/{id}`, `POST /inventory/{id}/stock`, `GET /inventory/{id}/movements`, `GET /inventory/alerts`, `POST /inventory/{id}/discount`, `POST /inventory/discount-all` |
 | Finance | `GET/PUT /finance/inputs`, `GET /finance/health`, `POST /finance/pricing`, `GET /finance/presets` |
 | Schemes | `GET /schemes`, `GET /schemes/{id}/dossier`, `GET/POST /schemes/{id}/packet` |
 | Customers | `GET /customers`, `GET /customers/sentiment`, `POST /customers/{id}/offer` |
@@ -147,7 +147,8 @@ item, qty, amount, rating and source. Unknown products are skipped and reported,
 
 - `apps/api/tests/test_engine.py` — 16 deterministic formula tests, including design-number parity and zero/negative edge cases.
 - `apps/api/tests/test_formulas.py` — 9 legacy benchmark tests retained for the original engine formulas.
-- `apps/api/tests/test_api.py` — 21 integration tests covering auth, account erasure, chat retention, overview simulation, POS stock mutations, imports, finance, schemes, exports and the legacy endpoint.
+- `apps/api/tests/test_api.py` — 29 integration tests covering auth, account erasure, chat retention, overview simulation, POS mutations, inventory CRUD/stock receipts/alerts/archiving, imports, finance, schemes, exports and the legacy endpoint.
+- `apps/api/tests/test_inventory_engine.py` — stock status, days-of-cover, suggested reorder and moving-average cost edge cases.
 - `apps/web` — `pnpm --filter @sih26091/web build` runs `tsc` and the production Vite build; `pnpm --filter @sih26091/web lint` runs ESLint over the app.
 - CI (`.github/workflows/ci.yml`) — on every push/PR: pytest, `alembic upgrade head && alembic check` drift gate, web lint/build, and a Docker image build.
 - Data handling is documented in `docs/DATA_RETENTION.md`.

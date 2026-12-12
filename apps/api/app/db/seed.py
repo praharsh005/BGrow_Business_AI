@@ -16,6 +16,7 @@ from app.db.models import (
     FinanceInput,
     Product,
     Sale,
+    StockMovement,
     Store,
     User,
 )
@@ -33,6 +34,8 @@ DEMO_PRODUCTS = [
         "velocity": "Fast Moving",
         "discount_pct": 0,
         "discount_applied": False,
+        "reorder_level": 80,
+        "supplier": "Linen House, Hyderabad",
     },
     {
         "sku": "SKU-102",
@@ -45,6 +48,8 @@ DEMO_PRODUCTS = [
         "velocity": "Fast Moving",
         "discount_pct": 0,
         "discount_applied": False,
+        "reorder_level": 60,
+        "supplier": "Indigo Weaves, Jaipur",
     },
     {
         "sku": "SKU-103",
@@ -57,6 +62,8 @@ DEMO_PRODUCTS = [
         "velocity": "Slow Festival Stock",
         "discount_pct": 20,
         "discount_applied": False,
+        "reorder_level": 25,
+        "supplier": "Banaras Silk Co.",
     },
     {
         "sku": "SKU-104",
@@ -69,6 +76,8 @@ DEMO_PRODUCTS = [
         "velocity": "Fast Moving",
         "discount_pct": 0,
         "discount_applied": False,
+        "reorder_level": 30,
+        "supplier": "Handloom Cluster, Warangal",
     },
     {
         "sku": "SKU-105",
@@ -81,6 +90,8 @@ DEMO_PRODUCTS = [
         "velocity": "Dead Stock Alert",
         "discount_pct": 25,
         "discount_applied": False,
+        "reorder_level": 20,
+        "supplier": "Velvet Craft, Delhi",
     },
     {
         "sku": "SKU-106",
@@ -93,6 +104,8 @@ DEMO_PRODUCTS = [
         "velocity": "Slow Festival Stock",
         "discount_pct": 15,
         "discount_applied": False,
+        "reorder_level": 25,
+        "supplier": "Chanderi Looms, MP",
     },
 ]
 
@@ -153,24 +166,56 @@ async def seed_store(db: AsyncSession, store: Store) -> None:
     await db.flush()
 
     now = datetime.utcnow()
+    sold_by_sku: dict[str, int] = {}
+    for _, _, sku, qty, _, _, _ in DEMO_SALES:
+        sold_by_sku[sku] = sold_by_sku.get(sku, 0) + qty
+
+    # Opening receipt = current on-hand + everything sold in the demo window, so the
+    # movement ledger reconciles exactly with Product.stock.
+    for sku, product in products.items():
+        db.add(
+            StockMovement(
+                store_id=store.id,
+                product_id=product.id,
+                kind="opening",
+                qty=product.stock + sold_by_sku.get(sku, 0),
+                unit_cost=product.cost,
+                note="Opening stock",
+                reference="demo-seed",
+                created_at=now - timedelta(days=30),
+            )
+        )
+
     for name, phone, sku, qty, minutes_ago, rating, source in DEMO_SALES:
         product = products[sku]
         amount = product.price * qty
+        sale = Sale(
+            store_id=store.id,
+            customer_id=customers[name].id if name in customers else None,
+            product_id=product.id,
+            customer_name=name,
+            customer_phone=phone,
+            item_name=product.name,
+            qty=qty,
+            amount=amount,
+            profit=(product.price - product.cost) * qty,
+            rating=rating,
+            source=source,
+            payment_mode="UPI / QR",
+            created_at=now - timedelta(minutes=minutes_ago),
+        )
+        db.add(sale)
+        await db.flush()
         db.add(
-            Sale(
+            StockMovement(
                 store_id=store.id,
-                customer_id=customers[name].id if name in customers else None,
                 product_id=product.id,
-                customer_name=name,
-                customer_phone=phone,
-                item_name=product.name,
-                qty=qty,
-                amount=amount,
-                profit=(product.price - product.cost) * qty,
-                rating=rating,
-                source=source,
-                payment_mode="UPI / QR",
-                created_at=now - timedelta(minutes=minutes_ago),
+                kind="sale",
+                qty=-qty,
+                unit_cost=product.cost,
+                note=f"Sold to {name}",
+                reference=f"sale:{sale.id}",
+                created_at=sale.created_at,
             )
         )
 

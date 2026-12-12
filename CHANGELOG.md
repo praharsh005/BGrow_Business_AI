@@ -62,6 +62,36 @@ All notable changes to SIH26091 / BGrow are documented here. Dates use IST (UTC+
 - Copilot uses non-streaming JSON responses (typing indicator on the client).
 - Mobile app remains a frozen scaffold for this build.
 
+## [1.2.0] — 2026-12-12
+
+### Added
+
+- **Inventory management loop**: create/edit products, opening stock, receive stock (restock,
+  customer return, signed adjustment), and archive products with sales history instead of
+  deleting history.
+- **Audit-grade stock ledger** (`stock_movements`): every opening count, receipt, sale,
+  adjustment and archive appends a signed movement; the Inventory screen exposes per-product
+  movement history.
+- **Sold-vs-left analytics**: units sold (30 days and all-time), revenue/profit, average daily
+  velocity, days of cover, stock value and suggested reorder quantity.
+- **Restock notifications**: configurable `reorder_level` per SKU, low/out-of-stock badges,
+  a restock alert feed (`GET /inventory/alerts`), sidebar badge, dashboard banner and
+  one-click "Receive stock" with a suggested quantity.
+- **Moving-average costing** on receipts, plus validation that adjustments can never drive
+  stock negative.
+- **Tests**: 12 new tests (58 total) covering product CRUD, duplicate SKUs, weighted cost,
+  sale analytics, alerts, archival and replenishment edge cases.
+- Vite vendor chunk splitting (React, Chart.js, icons) keeps the main bundle below the
+  500 kB warning threshold.
+
+### Changed
+
+- Inventory table now shows sold 30d, remaining stock, days of cover, reorder threshold and
+  stock value, with per-row restock/history/edit/archive actions.
+- POS billing links directly to "New product" and the demo store seeds realistic reorder
+  levels plus a reconciled opening/sale movement ledger.
+- Account erasure also deletes stock-movement rows.
+
 ## [1.1.0] — 2026-12-12
 
 ### Added

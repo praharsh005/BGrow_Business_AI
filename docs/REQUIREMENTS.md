@@ -41,3 +41,24 @@ All monetary values assume **INR** unless location resolves otherwise.
 - **Data retention**: financial inputs are session/user-scoped; document retention period and deletion-on-request.
 - **Accessibility**: WCAG-AA-reasonable effort on web; native accessibility labels and adequate touch targets on mobile.
 - **Testing**: every deterministic-engine formula has unit tests covering the edge cases in §2 before being marked complete — this covers both clients at once since they share the backend.
+
+## 6. Inventory Management & Replenishment (2026-12-12 addition)
+The store owner must run the full stock loop from the web app without a spreadsheet:
+- **Add product**: name, SKU (unique per store, auto-generated when blank), category, opening
+  stock, cost, selling price, reorder level and supplier. Opening stock is written as the first
+  entry of an append-only `stock_movements` ledger.
+- **Receive stock**: restock/purchase, customer return or signed adjustment with an optional
+  unit cost and note. Receipts update the weighted-average cost and can never drive stock below
+  zero; editing a product never mutates stock directly.
+- **Sold vs remaining**: each SKU shows units sold in the last 30 days and all-time, revenue and
+  profit, average daily velocity, days of cover, stock value and suggested reorder quantity.
+- **Restock notifications**: a per-SKU `reorder_level` drives low/out-of-stock badges, a restock
+  alert feed (`GET /inventory/alerts`), a sidebar count badge and a dashboard banner. Suggested
+  quantities target roughly 21 days of recent demand.
+- **Archive vs delete**: products with recorded sales are soft-archived so history survives;
+  unsold products are hard-deleted. Account erasure deletes the ledger too.
+- **Auditability**: every movement (opening, restock, return, sale, adjustment, archive) is
+  timestamped with an optional reference/note and is visible from the Inventory screen.
+- **Testing**: replenishment math (`stock_status`, `days_of_cover`, `suggested_reorder_qty`,
+  `weighted_average_cost`) has dedicated edge-case tests, plus API tests for CRUD, duplicate
+  SKUs, receipts, alerts and archiving.

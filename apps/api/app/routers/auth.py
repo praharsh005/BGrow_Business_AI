@@ -12,6 +12,7 @@ from app.db.models import (
     FinanceInput,
     Product,
     Sale,
+    StockMovement,
     Store,
     User,
 )
@@ -125,6 +126,7 @@ async def delete_account(
     store_ids = list(await db.scalars(select(Store.id).where(Store.user_id == user.id)))
     for store_id in store_ids:
         for model in (
+            StockMovement,
             ChatMessage,
             Document,
             FinanceInput,

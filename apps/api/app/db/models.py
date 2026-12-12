@@ -75,10 +75,16 @@ class Store(Base):
     chat_messages: Mapped[list["ChatMessage"]] = relationship(
         back_populates="store", cascade="all, delete-orphan"
     )
+    stock_movements: Mapped[list["StockMovement"]] = relationship(
+        back_populates="store", cascade="all, delete-orphan"
+    )
 
 
 class Product(Base):
     __tablename__ = "products"
+    __table_args__ = (
+        UniqueConstraint("store_id", "sku", name="uq_product_store_sku"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     store_id: Mapped[int] = mapped_column(
@@ -94,9 +100,17 @@ class Product(Base):
     velocity: Mapped[str] = mapped_column(String(40), default="Fast Moving")
     discount_pct: Mapped[int] = mapped_column(Integer, default=0)
     discount_applied: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Replenishment controls: alert when stock <= reorder_level.
+    reorder_level: Mapped[int] = mapped_column(Integer, default=10)
+    supplier: Mapped[str] = mapped_column(String(160), default="")
+    # Soft archive keeps sold SKUs and their sale history intact.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     store: Mapped["Store"] = relationship(back_populates="products")
+    movements: Mapped[list["StockMovement"]] = relationship(
+        back_populates="product", cascade="all, delete-orphan"
+    )
 
 
 class Customer(Base):
@@ -193,6 +207,34 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
     store: Mapped["Store"] = relationship(back_populates="chat_messages")
+
+
+class StockMovement(Base):
+    """Append-only audit ledger for every stock change.
+
+    `qty` is the signed delta applied to ``Product.stock`` (positive = intake,
+    negative = sale/adjustment). Sales recorded through POS/import also append a
+    row, so the ledger reconciles with the on-hand quantity.
+    """
+
+    __tablename__ = "stock_movements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(
+        ForeignKey("stores.id", ondelete="CASCADE"), index=True
+    )
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), default="restock")
+    qty: Mapped[int] = mapped_column(Integer, default=0)
+    unit_cost: Mapped[float] = mapped_column(Float, default=0)
+    note: Mapped[str] = mapped_column(String(255), default="")
+    reference: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    store: Mapped["Store"] = relationship(back_populates="stock_movements")
+    product: Mapped["Product"] = relationship(back_populates="movements")
 
 
 class Document(Base):

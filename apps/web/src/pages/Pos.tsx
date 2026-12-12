@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Icon, Spinner } from "../components/Icon";
 import { Badge, Button, Card, Input, Label, SectionLabel } from "../components/ui";
 import { useData } from "../context/DataContext";
@@ -25,6 +25,7 @@ export function PosPage() {
     refreshAll,
   } = useData();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [subTab, setSubTab] = useState<"billing" | "connectors">("billing");
   const [ledger, setLedger] = useState<Sale[]>([]);
@@ -261,7 +262,17 @@ export function PosPage() {
               </div>
 
               <div>
-                <Label>Item Purchased *</Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label className="mb-0">Item Purchased *</Label>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/inventory?new=1")}
+                    className="text-[10px] font-semibold text-brand hover:underline flex items-center gap-1"
+                  >
+                    <Icon name="plus" className="w-3 h-3" />
+                    New product
+                  </button>
+                </div>
                 <select
                   value={productId ?? ""}
                   onChange={(event) => setProductId(Number(event.target.value))}

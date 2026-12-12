@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # --------------------------------------------------------------------------- #
 # Auth & account
@@ -87,6 +87,96 @@ class ProductOut(BaseModel):
     velocity: str
     discount_pct: int
     discount_applied: bool
+    reorder_level: int
+    supplier: str
+    is_active: bool
+    # Derived analytics (computed per product in the inventory service).
+    sold_units: int = 0
+    sold_units_30d: int = 0
+    revenue_30d: float = 0
+    profit_30d: float = 0
+    avg_daily_sold: float = 0
+    days_cover: Optional[float] = None
+    suggested_reorder: int = 0
+    stock_status: str = "healthy"
+    stock_value: float = 0
+
+
+def _strip(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    return value.strip()
+
+
+class ProductCreate(BaseModel):
+    """New SKU. Stock can be supplied as opening stock (audited as a movement)."""
+
+    sku: Optional[str] = Field(default=None, max_length=40)
+    name: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="General", max_length=80)
+    stock: int = Field(default=0, ge=0, le=1_000_000)
+    cost: float = Field(default=0, ge=0)
+    price: float = Field(default=0, ge=0)
+    reorder_level: int = Field(default=10, ge=0, le=1_000_000)
+    supplier: str = Field(default="", max_length=160)
+
+    @field_validator("name", "category", "supplier", "sku")
+    @classmethod
+    def strip_text(cls, value: Optional[str]) -> Optional[str]:
+        return _strip(value)
+
+
+class ProductUpdate(BaseModel):
+    """Editable attributes. Stock is intentionally excluded — use /stock."""
+
+    sku: Optional[str] = Field(default=None, max_length=40)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    category: Optional[str] = Field(default=None, max_length=80)
+    cost: Optional[float] = Field(default=None, ge=0)
+    price: Optional[float] = Field(default=None, ge=0)
+    reorder_level: Optional[int] = Field(default=None, ge=0, le=1_000_000)
+    supplier: Optional[str] = Field(default=None, max_length=160)
+
+    @field_validator("sku", "name", "category", "supplier")
+    @classmethod
+    def strip_text(cls, value: Optional[str]) -> Optional[str]:
+        return _strip(value)
+
+
+class StockReceive(BaseModel):
+    """Manual stock intake or correction, written to the movement ledger."""
+
+    quantity: int = Field(ge=-1_000_000, le=1_000_000)
+    movement_type: Literal["restock", "return", "adjustment"] = "restock"
+    unit_cost: Optional[float] = Field(default=None, ge=0)
+    note: str = Field(default="", max_length=255)
+    supplier: str = Field(default="", max_length=160)
+
+    @field_validator("note", "supplier")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_quantity(self) -> "StockReceive":
+        if self.movement_type in ("restock", "return") and self.quantity <= 0:
+            raise ValueError("Quantity must be greater than zero for a stock receipt.")
+        if self.movement_type == "adjustment" and self.quantity == 0:
+            raise ValueError("Adjustment quantity cannot be zero.")
+        return self
+
+
+class StockMovementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    product_id: int
+    kind: str
+    qty: int
+    unit_cost: float
+    note: str
+    reference: str
+    created_at: datetime
 
 
 # --------------------------------------------------------------------------- #

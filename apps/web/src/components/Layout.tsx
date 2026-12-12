@@ -27,7 +27,7 @@ const TITLES: Record<string, string> = {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout, deleteAccount } = useAuth();
-  const { overview } = useData();
+  const { overview, inventory } = useData();
   const { isDark, toggleTheme } = useTheme();
   const { toggleCopilot, closeCopilot } = useCopilot();
   const location = useLocation();
@@ -42,7 +42,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const store = overview?.store || user?.store;
   const title = TITLES[location.pathname] || "BGrow";
-  const slowCount = overview?.kpis.slow_count ?? 0;
+  const restockCount = inventory.filter((item) => item.stock_status !== "healthy").length;
 
   const handleDeleteAccount = async () => {
     if (!deletePassword) {
@@ -147,7 +147,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <nav className="px-3 py-4 space-y-1">
             {NAV.map((item) => {
-              const showBadge = item.to === "/inventory" && slowCount > 0;
+              const showBadge = item.to === "/inventory" && restockCount > 0;
               return (
                 <NavLink
                   key={item.to}
@@ -167,7 +167,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </span>
                   {showBadge && (
                     <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand border border-brand/25">
-                      {slowCount}
+                      {restockCount}
                     </span>
                   )}
                 </NavLink>
