@@ -59,6 +59,34 @@ All notable changes to SIH26091 / BGrow are documented here. Dates use IST (UTC+
 ### Known limitations
 
 - POS connector sync is intentionally simulated; real ingestion uses uploaded bill files.
-- Alembic migrations are deferred; production schema is created with `create_all`.
 - Copilot uses non-streaming JSON responses (typing indicator on the client).
 - Mobile app remains a frozen scaffold for this build.
+
+## [1.1.0] — 2026-12-12
+
+### Added
+
+- **Alembic migrations**: versioned schema (`apps/api/alembic/versions/0001_initial`), async
+  `env.py` sourcing `DATABASE_URL` from app settings, SQLite batch mode, `AUTO_MIGRATE` startup
+  toggle and a CI drift gate (`alembic check`).
+- **Account erasure**: `DELETE /api/v1/auth/me` requires the password and deletes every child row
+  (chat, documents, finance inputs, metrics, sales, customers, products), the store and the user.
+- **Chat retention**: transcripts older than `CHAT_RETENTION_DAYS` (default 90) are pruned on the
+  next message.
+- **Production image**: `apps/api/Dockerfile` with a non-root user, healthcheck and migration-aware
+  startup; `.dockerignore` keeps the build context small.
+- **CI**: `.github/workflows/ci.yml` runs API tests, migration drift, web lint/build and a container
+  build on every push and pull request.
+- **Docs**: `docs/DATA_RETENTION.md` documents stored data, retention and deletion; README covers
+  migrations, Docker and retention.
+
+### Changed
+
+- Startup schema management now defaults to Alembic (`AUTO_MIGRATE=true`); `create_all` remains an
+  explicit opt-out for throwaway environments.
+- Render blueprint runs `alembic upgrade head` in its start command with `AUTO_MIGRATE=false`.
+- Test suite expanded to **46** tests (account deletion and chat retention are covered).
+
+### Fixed
+
+- Copilot rupee amounts now render as whole grouped integers (no `₹645,205.0`).

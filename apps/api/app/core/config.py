@@ -26,6 +26,10 @@ class Settings:
     ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 
     DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./sih26091.db")
+    # Run Alembic migrations on startup (dev/test); production start command can own this.
+    AUTO_MIGRATE = os.getenv("AUTO_MIGRATE", "true").lower() in {"1", "true", "yes", "on"}
+    # Chat transcripts older than this are pruned on the next message.
+    CHAT_RETENTION_DAYS = int(os.getenv("CHAT_RETENTION_DAYS", "90"))
 
     JWT_SECRET = os.getenv("JWT_SECRET", "dev-only-change-me-in-env")
     JWT_ALGORITHM = "HS256"

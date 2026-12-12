@@ -7,7 +7,7 @@ import { useTheme } from "../context/ThemeContext";
 import { classNames } from "../lib/format";
 import { CopilotDrawer } from "./CopilotDrawer";
 import { Icon, Logo } from "./Icon";
-import { ToastStack } from "./ui";
+import { Modal, ToastStack } from "./ui";
 
 const NAV = [
   { to: "/overview", label: "Overview", icon: "layout-dashboard" },
@@ -26,7 +26,7 @@ const TITLES: Record<string, string> = {
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const { overview } = useData();
   const { isDark, toggleTheme } = useTheme();
   const { toggleCopilot, closeCopilot } = useCopilot();
@@ -34,11 +34,33 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const store = overview?.store || user?.store;
   const title = TITLES[location.pathname] || "BGrow";
   const slowCount = overview?.kpis.slow_count ?? 0;
+
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      setDeleteError("Enter your password to confirm deletion.");
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount(deletePassword);
+      setDeleteOpen(false);
+      setDeletePassword("");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Could not delete the account.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   useEffect(() => {
     closeCopilot();
@@ -243,6 +265,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <Icon name="landmark" className="w-3.5 h-3.5 text-brand" /> MSME Schemes
                   </button>
                   <button
+                    onClick={() => {
+                      setDeleteOpen(true);
+                      setDeletePassword("");
+                      setDeleteError(null);
+                      setMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs text-red-500 hover:bg-red-500/10 flex items-center gap-2"
+                  >
+                    <Icon name="trash-2" className="w-3.5 h-3.5" /> Delete account
+                  </button>
+                  <button
                     onClick={logout}
                     className="w-full text-left px-3 py-2 rounded-lg text-xs text-red-500 hover:bg-red-500/10 flex items-center gap-2"
                   >
@@ -269,6 +302,54 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <CopilotDrawer />
       <ToastStack />
+
+      <Modal
+        open={deleteOpen}
+        onClose={() => {
+          if (!deleteBusy) setDeleteOpen(false);
+        }}
+        width="max-w-md"
+      >
+        <h2 className="font-display font-bold text-lg text-zinc-900 dark:text-white">
+          Delete account permanently
+        </h2>
+        <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          This erases <strong className="text-zinc-700 dark:text-zinc-200">{user?.email}</strong>,
+          the store, inventory, bills, customers, finance inputs and AI transcripts. It cannot be
+          undone.
+        </p>
+        <label className="block mt-4 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
+          Confirm with your password
+          <input
+            type="password"
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void handleDeleteAccount();
+            }}
+            placeholder="Current password"
+            className="mt-1.5 w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-obsidian-800 border border-zinc-200 dark:border-obsidian-700 text-sm font-normal normal-case tracking-normal text-zinc-900 dark:text-white focus:outline-none focus:border-red-500 transition"
+            autoFocus
+          />
+        </label>
+        {deleteError && <p className="mt-2 text-xs text-red-500">{deleteError}</p>}
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <button
+            onClick={() => setDeleteOpen(false)}
+            disabled={deleteBusy}
+            className="px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-obsidian-800 text-xs font-semibold text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-obsidian-700 hover:bg-zinc-200 dark:hover:bg-obsidian-700 disabled:opacity-60 transition"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => void handleDeleteAccount()}
+            disabled={deleteBusy}
+            className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold disabled:opacity-60 transition"
+          >
+            {deleteBusy ? "Deleting…" : "Delete everything"}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

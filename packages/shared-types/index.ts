@@ -6,6 +6,11 @@
 
 export type AreaType = "tier-1" | "tier-2" | "tier-3";
 
+/** Body for `DELETE /api/v1/auth/me` — password-confirmed, irreversible erasure. */
+export interface DeleteAccountRequest {
+  password: string;
+}
+
 export interface BusinessProfile {
   business_type: string;
   location_city: string;

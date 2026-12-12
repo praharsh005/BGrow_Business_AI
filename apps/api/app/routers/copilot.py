@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import delete, select
@@ -36,6 +37,15 @@ async def chat(
     db: AsyncSession = Depends(get_db),
     _: None = Depends(rate_limiter("chat", settings.RATE_LIMIT_CHAT)),
 ) -> dict:
+    # Retention policy: transcripts older than CHAT_RETENTION_DAYS are erased on the
+    # next message, so the store never accumulates unbounded personal history.
+    cutoff = datetime.utcnow() - timedelta(days=settings.CHAT_RETENTION_DAYS)
+    await db.execute(
+        delete(ChatMessage).where(
+            ChatMessage.store_id == store.id, ChatMessage.created_at < cutoff
+        )
+    )
+
     result = await generate_reply(db, store, payload.message)
 
     db.add(

@@ -1,5 +1,6 @@
 """End-to-end API tests against a throwaway SQLite database."""
 import os
+import sqlite3
 import tempfile
 import uuid
 from pathlib import Path
@@ -352,3 +353,62 @@ def test_legacy_financial_summary(client):
     assert body["break_even_sales"] == 200000  # 60000 / 30%
     assert body["capex_allocation"] == 250000
     assert "Advisory Notice" in body["disclaimer"]
+
+
+def test_account_deletion_requires_password_and_erases_data(client):
+    email = f"erase-{uuid.uuid4().hex[:8]}@bgrow.test"
+    created = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "name": "Erasable Merchant",
+            "password": "erasepass1",
+            "store_name": "Erasable Store",
+            "seed_demo": False,
+        },
+    )
+    assert created.status_code == 201, created.text
+    headers = {"Authorization": f"Bearer {created.json()['access_token']}"}
+
+    wrong = client.request(
+        "DELETE", "/api/v1/auth/me", headers=headers, json={"password": "not-my-password"}
+    )
+    assert wrong.status_code == 403
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+    erased = client.request(
+        "DELETE", "/api/v1/auth/me", headers=headers, json={"password": "erasepass1"}
+    )
+    assert erased.status_code == 204
+
+    # Token is dead, credentials are gone, and the user cannot sign back in.
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert (
+        client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "erasepass1"}
+        ).status_code
+        == 401
+    )
+
+
+def test_chat_retention_prunes_expired_messages(client, auth):
+    me = client.get("/api/v1/auth/me", headers=auth).json()
+    store_id = me["store"]["id"]
+
+    client.post(
+        "/api/v1/copilot/chat", headers=auth, json={"message": "retention probe"}
+    )
+    with sqlite3.connect(_DB_PATH) as conn:
+        conn.execute(
+            "UPDATE chat_messages SET created_at = '2020-01-01 00:00:00.000000' "
+            "WHERE store_id = ?",
+            (store_id,),
+        )
+        conn.commit()
+
+    client.post(
+        "/api/v1/copilot/chat", headers=auth, json={"message": "retention probe again"}
+    )
+    messages = client.get("/api/v1/copilot/history", headers=auth).json()["messages"]
+    assert len(messages) == 2
+    assert all(message["content"] != "retention probe" for message in messages)

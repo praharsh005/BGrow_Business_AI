@@ -1,13 +1,30 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.base import get_db
-from app.db.models import Store, User
+from app.db.models import (
+    ChatMessage,
+    Customer,
+    DailyMetric,
+    Document,
+    FinanceInput,
+    Product,
+    Sale,
+    Store,
+    User,
+)
 from app.db.seed import seed_store
 from app.deps import get_current_user, rate_limiter
-from app.schemas import LoginRequest, RegisterRequest, StoreOut, TokenResponse, UserOut
+from app.schemas import (
+    DeleteAccountRequest,
+    LoginRequest,
+    RegisterRequest,
+    StoreOut,
+    TokenResponse,
+    UserOut,
+)
 
 router = APIRouter(
     prefix="/api/v1/auth",
@@ -86,3 +103,38 @@ async def me(
 ) -> UserOut:
     store = await _store_for(db, user.id)
     return _user_out(user, store)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    payload: DeleteAccountRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Erase the account and every row it owns (deletion-on-request).
+
+    Rows are deleted explicitly in dependency order so the behaviour is identical on
+    SQLite (foreign keys off by default) and Postgres. Requires the password again
+    because the action is irreversible.
+    """
+    if not verify_password(payload.password, user.password_hash):
+        # 403, not 401: the token is valid but this action is forbidden without the
+        # right password. A 401 would trigger the client's global logout handler.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Incorrect password.")
+
+    store_ids = list(await db.scalars(select(Store.id).where(Store.user_id == user.id)))
+    for store_id in store_ids:
+        for model in (
+            ChatMessage,
+            Document,
+            FinanceInput,
+            DailyMetric,
+            Sale,
+            Customer,
+            Product,
+        ):
+            await db.execute(delete(model).where(model.store_id == store_id))
+        await db.execute(delete(Store).where(Store.id == store_id))
+    await db.execute(delete(User).where(User.id == user.id))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

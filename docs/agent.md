@@ -22,6 +22,7 @@ You are an expert full-stack AI engineer building SIH26091 — AI-Driven Hyper-L
 - **AI/LLM Engine**: Gemini 1.5 Flash primary, Groq free tier as fallback provider.
 - **Deployment**: Web → Vercel, API → Render, DB → Neon, Mobile → EAS Build (Android APK free-tier friendly; iOS distribution has a real cost — see `MASTER_PROMPT.md`).
 - Dependencies are pinned (`requirements.txt` / lockfiles for each JS package) — no unpinned `latest` in a production build.
+- **Schema changes** ship as Alembic revisions in `apps/api/alembic/versions` (never `create_all` in production); CI runs the API tests, `alembic check` drift gate, the web lint/build and a container build.
 
 ## 4. Advisory Disclaimer Rule
 Every calculation, report, and advisory output (web, mobile, or exported document) must display:

@@ -34,6 +34,12 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class DeleteAccountRequest(BaseModel):
+    """Password confirmation for irreversible account deletion (GDPR-style erasure)."""
+
+    password: str = Field(min_length=1, max_length=72)
+
+
 class StoreOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

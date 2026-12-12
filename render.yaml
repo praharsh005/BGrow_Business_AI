@@ -5,19 +5,23 @@ services:
     plan: free
     rootDir: apps/api
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.3
       - key: ENVIRONMENT
         value: production
+      - key: AUTO_MIGRATE
+        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "60"
+      - key: CHAT_RETENTION_DAYS
+        value: "90"
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
