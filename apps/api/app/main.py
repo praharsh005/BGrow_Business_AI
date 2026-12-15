@@ -1,4 +1,4 @@
-"""BGrow (SIH26091) — FastAPI application entry point.
+"""BGrow — FastAPI application entry point.
 
 Dual-engine backend: a deterministic, unit-tested financial engine plus an advisory
 LLM layer (Gemini primary / Groq fallback) that is never allowed to invent numbers.

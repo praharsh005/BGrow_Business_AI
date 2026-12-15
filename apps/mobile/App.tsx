@@ -45,7 +45,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.container}>
       <Image source={require("./assets/icon.png")} style={styles.logo} />
-      <Text style={styles.title}>SIH26091 — Business Advisory (Mobile Scaffold)</Text>
+      <Text style={styles.title}>BGrow — Business Advisory (Mobile Scaffold)</Text>
       <Text style={styles.status}>
         API status: {apiStatus}
         {apiStatus === "checking" ? " — Render free tier may take 30-50s to wake up." : ""}

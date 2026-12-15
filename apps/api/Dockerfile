@@ -1,4 +1,4 @@
-# BGrow API (SIH26091) — production image
+# BGrow API — production image
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

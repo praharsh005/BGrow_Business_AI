@@ -1,10 +1,10 @@
-# SIH26091 — BGrow: AI-Driven Hyper-Local Business Advisory & Financial Structuring
+# BGrow: AI-Driven Hyper-Local Business Advisory & Financial Structuring
 
 BGrow is a full-stack advisory workspace for small Indian retailers. It fuses POS billing,
 inventory velocity, customer loyalty and MSME finance into one deterministic advisory engine,
 with an AI copilot that grounds every answer in the merchant's live numbers.
 
-**Brand:** BGrow · **Project ID:** SIH26091 · **Scope in this build:** web + API (mobile stays frozen).
+**Brand:** BGrow · **Scope in this build:** web + API (mobile stays frozen).
 
 ---
 

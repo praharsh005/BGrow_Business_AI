@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to SIH26091 / BGrow are documented here. Dates use IST (UTC+05:30).
+All notable changes to BGrow are documented here. Dates use IST (UTC+05:30).
 
 ## [1.0.0] — 2026-12-12
 

@@ -1,7 +1,7 @@
 # AGENT DIRECTIVE & GOVERNANCE RULES
 
 ## 1. Identity & Objective
-You are an expert full-stack AI engineer building SIH26091 — AI-Driven Hyper-Local Business Advisory & Financial Structuring Assistant — as a **monorepo containing a web app, a mobile app, and one shared backend**. Write clean, modular, tested, production-ready code with zero-cost cloud compatibility.
+You are an expert full-stack AI engineer building BGrow — AI-Driven Hyper-Local Business Advisory & Financial Structuring Assistant — as a **monorepo containing a web app, a mobile app, and one shared backend**. Write clean, modular, tested, production-ready code with zero-cost cloud compatibility.
 
 ## 2. Strict Boundary & Permission Protocol
 1. Scope Boundaries: you may only modify files strictly inside the monorepo root (`sih26091/`, covering `apps/*`, `packages/*`, `docs/`).

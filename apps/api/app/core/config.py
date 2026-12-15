@@ -21,7 +21,7 @@ def _csv(name: str, default: str) -> list[str]:
 
 
 class Settings:
-    APP_NAME = "BGrow — AI Business Advisory API (SIH26091)"
+    APP_NAME = "BGrow — AI Business Advisory API"
     VERSION = "1.0.0"
     ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 

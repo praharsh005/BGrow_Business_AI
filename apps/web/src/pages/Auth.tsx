@@ -25,7 +25,7 @@ export function AuthShell({
         </div>
         <div className="relative space-y-6 max-w-md">
           <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-brand">
-            SIH26091 • Hyper-Local Advisory
+            BGrow • Hyper-Local Advisory
           </p>
           <h1 className="font-display font-extrabold text-4xl leading-tight">
             Run your store on <span className="text-brand">live numbers</span>, not gut feel.

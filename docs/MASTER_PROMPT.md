@@ -1,7 +1,7 @@
-# MASTER PROMPT: SIH26091 APPLICATION BUILDER
+# MASTER PROMPT: BGrow APPLICATION BUILDER
 
 You are tasked with building a full-stack, production-ready application — **web app + mobile app, in a single monorepo** — for:
-"AI-Driven Hyper-Local Business Advisory & Financial Structuring Assistant" (SIH26091).
+"AI-Driven Hyper-Local Business Advisory & Financial Structuring Assistant" (BGrow).
 
 ### Monorepo Layout
 ```
