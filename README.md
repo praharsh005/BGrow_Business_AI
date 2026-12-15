@@ -44,8 +44,7 @@ AI_B/
 │  ├─ web/                 Vite + React 18 + TypeScript + Tailwind + Chart.js (BGrow UI)
 │  └─ mobile/              Frozen scaffold; still compiles, no UI work in this build
 ├─ packages/shared-types/  TypeScript contract mirror (web/mobile)
-├─ design/mockup/          Approved BGrow design source (read-only reference)
-├─ design/demo/            Sample Vyapar-style CSV for import testing
+
 ├─ docs/                   Governance, requirements, roadmap, retention, audit ledger
 ├─ .github/workflows/      CI: API tests + migration drift, web lint/build, container build
 ├─ render.yaml             Render blueprint for the API

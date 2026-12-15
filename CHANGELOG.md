@@ -18,7 +18,7 @@ All notable changes to BGrow are documented here. Dates use IST (UTC+05:30).
     TXT/PDF), PDF/DOCX/XLSX/CSV/JSON/TXT exports and a Gemini → Groq → rules copilot.
   - Routers for auth, overview, POS, inventory, finance, schemes, customers, copilot and documents.
   - 44 passing tests (16 engine, 9 legacy formulas, 19 API integration).
-  - Real Vyapar/Tally file import plus simulated connector sync; sample CSV in `design/demo/`.
+  - Real Vyapar/Tally file import plus simulated connector sync.
 
 - **Web (`apps/web`)**
   - Full BGrow UI ported from the approved mockup: dark-first Obsidian theme with light mode,
@@ -43,7 +43,7 @@ All notable changes to BGrow are documented here. Dates use IST (UTC+05:30).
   - Rewrote `README.md` with architecture, quick start, demo credentials, API map and deployment.
   - Added `render.yaml` (API) and `vercel.json` (web) deployment blueprints.
   - Recorded the Chart.js amendment (2026-12-12) replacing Recharts to match the approved BGrow mockup.
-  - Added `design/demo/vyapar-sample.csv` for import testing.
+  
 
 ### Changed
 
