@@ -42,9 +42,8 @@ All notable changes to BGrow are documented here. Dates use IST (UTC+05:30).
 - **Docs / deployment**
   - Rewrote `README.md` with architecture, quick start, demo credentials, API map and deployment.
   - Added `render.yaml` (API) and `vercel.json` (web) deployment blueprints.
-  - Recorded the Chart.js amendment in `docs/agent.md §3`.
+  - Recorded the Chart.js amendment (2026-12-12) replacing Recharts to match the approved BGrow mockup.
   - Added `design/demo/vyapar-sample.csv` for import testing.
-  - External intake of the original mockup remains logged in `docs/external_changes.txt`.
 
 ### Changed
 

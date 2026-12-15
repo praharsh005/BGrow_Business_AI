@@ -32,7 +32,7 @@ All monetary values assume **INR** unless location resolves otherwise.
 - Every exported document includes the Advisory Disclaimer.
 
 ## 4. Platform Requirements
-- **Web** (`apps/web`): responsive down to ~360px width; charts via Chart.js (`chart.js` + `react-chartjs-2`; the 2026-12-12 amendment in `docs/agent.md §3` supersedes Recharts to match the approved BGrow mockup); built with Vite + React + TypeScript + Tailwind.
+- **Web** (`apps/web`): responsive down to ~360px width; charts via Chart.js (`chart.js` + `react-chartjs-2`); built with Vite + React + TypeScript + Tailwind.
 - **Mobile** (`apps/mobile`): Expo (React Native), targeting Android first (free distribution path) with iOS supported via Expo Go/dev client during development; charts via Victory Native or `react-native-chart-kit` (Recharts does not run in React Native); local caching (AsyncStorage) to soften Render's free-tier cold starts; minimum touch target 44x44pt.
 - **Shared contract**: `packages/shared-types` holds the TypeScript interfaces for every API request/response so web and mobile can't silently drift out of sync with each other or with the FastAPI Pydantic schemas.
 

@@ -1,7 +1,6 @@
 /**
  * Shared request/response types for web and mobile.
- * Mirrors apps/api/app/schemas.py — if these two drift apart, that's a bug
- * (see docs/agent.md §5: "if a client needs a duplicate fix, logic leaked").
+ * Mirrors apps/api/app/schemas.py — if these two drift apart, that's a bug.
  */
 
 export type AreaType = "tier-1" | "tier-2" | "tier-3";

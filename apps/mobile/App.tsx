@@ -7,8 +7,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:8000";
 /**
  * Scaffold placeholder screen — mirrors apps/web/src/App.tsx so both clients
  * are proven against the same API contract from day one. Real charts
- * (Victory Native / react-native-chart-kit) and forms land per
- * docs/ROADMAP.md (Days 2, 10, 17).
+ * (Victory Native / react-native-chart-kit) and forms land in future mobile builds.
  */
 export default function App() {
   const [apiStatus, setApiStatus] = useState<"checking" | "up" | "down">("checking");

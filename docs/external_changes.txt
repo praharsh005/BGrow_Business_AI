@@ -1,7 +1,0 @@
-EXTERNAL CHANGES AUDIT LEDGER (plain text)
-==========================================
-Rule: nothing outside C:\Users\maddu\Downloads\AI_B is created, edited, moved or deleted
-without explicit user approval. Every approved external change is appended below.
-Format: YYYY-MM-DD | Target path | Action | Reason | Approved by | Status
-
-2026-12-12 13:27 +05:30 | C:\Users\maddu\Downloads\index (2).html | READ + COPY-IN (source untouched) | Design source for BGrow frontend; copied to design/mockup/index.html | user | complete

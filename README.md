@@ -183,13 +183,7 @@ their account and all child rows via `DELETE /auth/me`. See `docs/DATA_RETENTION
 
 ---
 
-## Governance & design provenance
+## Advisory disclaimer
 
-- `docs/agent.md` defines scope boundaries, the advisory-disclaimer rule and the quality gates.
-  It records the **Chart.js amendment** (2026-12-12) replacing Recharts to match the approved design.
-- The approved BGrow mockup is preserved at `design/mockup/index.html`; the original external file
-  was copied, never modified.
-- Any change outside this repository is logged in `docs/external_changes.txt` with an ISO timestamp
-  and approval reference.
-- All outputs end with: *“Advisory Notice: Financial projections and AI insights are algorithmic
-  estimates for planning purposes, not guaranteed financial advice.”*
+All outputs end with: *“Advisory Notice: Financial projections and AI insights are algorithmic
+estimates for planning purposes, not guaranteed financial advice.”*
